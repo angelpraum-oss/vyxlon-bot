@@ -80,38 +80,65 @@ async def check_subs(user_id: int):
     return subs == len(channels), subs
 
 # ================= ГЕНЕРАЦИИ =================
+
+# 1. УМНЫЙ ИИ (gpt-4o уровень)
 async def ask_ai(prompt: str) -> str:
-    url = f"https://text.pollinations.ai/{urllib.parse.quote(prompt)}?model=openai"
+    # Используем модель openai-large (она умнее обычной) и задаем системный промпт
+    system_prompt = urllib.parse.quote("Ты — очень умный и полезный ИИ-ассистент. Отвечай четко, грамотно и по делу. Решай любые задачи.")
+    url = f"https://text.pollinations.ai/{urllib.parse.quote(prompt)}?model=openai-large&system={system_prompt}"
     try:
-        response = await asyncio.to_thread(requests.get, url, timeout=30)
-        return response.text.strip() if response.status_code == 200 else "⚠️ Ошибка ИИ."
+        response = await asyncio.to_thread(requests.get, url, timeout=45)
+        return response.text.strip() if response.status_code == 200 else "⚠️ Ошибка ИИ. Попробуй позже."
     except Exception as e: return f"⚠️ Ошибка связи: {e}"
 
+# 2. ГЕНЕРАЦИЯ ФОТО И АВАТАРОК
 def gen_image(prompt: str) -> bytes:
+    prompt_lower = prompt.lower()
+    # Если просят аватарку, делаем квадратное изображение и добавляем теги
+    if "аватар" in prompt_lower or "avatar" in prompt_lower or "аву" in prompt_lower:
+        prompt = f"profile picture, avatar, centered, masterpiece, high quality, {prompt}"
+        width, height = 512, 512
+    else:
+        width, height = 1024, 1024
+        
     rand = random.randint(1, 100000)
-    url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(prompt)}?width=1024&height=1024&nologo=true&model=flux&seed={rand}"
+    url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(prompt)}?width={width}&height={height}&nologo=true&model=flux&seed={rand}"
+    
     res = requests.get(url, timeout=90)
-    if res.status_code == 200 and len(res.content) > 1000: return res.content
+    if res.status_code == 200 and len(res.content) > 1000: 
+        return res.content
     raise Exception("Сервера перегружены. Попробуй еще раз.")
 
+# 3. ГЕНЕРАЦИЯ ВИДЕО (починенный сервер)
 def gen_video(prompt: str) -> bytes:
-    api_url = "https://api-inference.huggingface.co/models/Wan-AI/Wan2.1-T2V-1.3B"
+    # Используем новый роутер Hugging Face, чтобы не было ошибки NameResolutionError
+    api_url = "https://router.huggingface.co/hf-inference/models/Wan-AI/Wan2.1-T2V-1.3B"
     payload = {"inputs": prompt}
-    res = requests.post(api_url, headers={"Content-Type": "application/json"}, json=payload, timeout=150)
-    if res.status_code == 200:
-        if res.headers.get("Content-Type") == "video/mp4": return res.content
-        try:
-            b64 = res.json().get("video")
-            if b64: return base64.b64decode(b64)
-        except: pass
-    raise Exception("Видео-сервер перегружен. Попробуй позже.")
+    
+    try:
+        # Пытаемся получить видео (таймаут увеличен до 3 минут, т.к. видео рендерится долго)
+        res = requests.post(api_url, json=payload, timeout=180)
+        
+        if res.status_code == 200:
+            # Если сервер вернул mp4 напрямую
+            if res.headers.get("Content-Type") == "video/mp4": 
+                return res.content
+            # Если сервер вернул JSON с base64
+            try:
+                b64 = res.json().get("video")
+                if b64: return base64.b64decode(b64)
+            except: pass
+    except Exception as e:
+        logging.error(f"Video error: {e}")
+        
+    raise Exception("Видео-сервер перегружен или недоступен. Попробуй позже.")
 
 # ================= МЕНЮ И КЛАВИАТУРЫ =================
 def main_menu(user_id, username):
     kb = InlineKeyboardBuilder()
-    kb.button(text="🖼 Фото", callback_data="menu_photo")
+    kb.button(text="🖼 Фото / Аватарка", callback_data="menu_photo")
     kb.button(text="🎬 Видео", callback_data="menu_video")
-    kb.button(text="🧠 ИИ / Нейросеть", callback_data="menu_ai")
+    kb.button(text="🧠 Умный ИИ", callback_data="menu_ai")
     kb.button(text="👤 Мой профиль", callback_data="menu_profile")
     kb.button(text="🎁 Бонусы за подписку", callback_data="menu_subs")
     kb.button(text="💎 Купить Премиум", callback_data="menu_buy")
@@ -162,7 +189,7 @@ async def cmd_start(message: Message):
     stats = await get_stats_text(message.from_user.id, username)
     text = (f"👋 <b>Привет, {message.from_user.first_name}!</b>\n\n"
             f"Я — твой личный нейро-помощник <b>Vyx1on</b>.\n"
-            f"Умею создавать фото, видео, решать задачи и отвечать на вопросы.\n\n"
+            f"Умею создавать фото, аватарки, видео, решать задачи и отвечать на вопросы.\n\n"
             f"{stats}\n\n"
             f"<i>Выбирай действие на панели ниже:</i>")
     await message.answer(text, reply_markup=main_menu(message.from_user.id, username), parse_mode="HTML")
@@ -294,8 +321,15 @@ async def menu_handler(call: types.CallbackQuery):
 
     user["awaiting"] = action
     save_db(db)
-    action_names = {"photo": "фото", "video": "видео", "ai": "вопроса/задания"}
-    await call.message.edit_text(f"✍️ Отправь мне описание для <b>{action_names.get(action, action)}</b>:", reply_markup=main_menu(call.from_user.id, username), parse_mode="HTML")
+    
+    if action == "photo":
+        prompt_text = "✍️ Отправь мне описание для фото или аватарки (напиши слово 'аватарка', чтобы бот сделал квадрат):"
+    elif action == "video":
+        prompt_text = "✍️ Отправь мне описание для видео (до 2 минут рендера):"
+    else:
+        prompt_text = "✍️ Отправь свой вопрос или математическое задание для умного ИИ:"
+
+    await call.message.edit_text(prompt_text, reply_markup=main_menu(call.from_user.id, username), parse_mode="HTML")
     await call.answer()
 
 @dp.callback_query(F.data == "check_subs")
@@ -357,7 +391,7 @@ async def handle_text(message: Message):
             try:
                 async with ChatActionSender.upload_photo(bot=bot, chat_id=message.chat.id):
                     file_bytes = await asyncio.to_thread(gen_image, message.text)
-                await message.answer_photo(types.BufferedInputFile(file_bytes, filename="photo.jpg"), caption="🖼 <b>Твое фото готово!</b>", parse_mode="HTML")
+                await message.answer_photo(types.BufferedInputFile(file_bytes, filename="photo.jpg"), caption="🖼 <b>Твое изображение готово!</b>", parse_mode="HTML")
                 await msg.delete()
                 if not (is_admin_acc or is_prem): user["photo_used"] += 1
             except Exception as e: await msg.edit_text(f"❌ <b>Ошибка:</b> {e}", parse_mode="HTML")
@@ -366,7 +400,7 @@ async def handle_text(message: Message):
             if not (is_admin_acc or is_prem or user["video_used"] < BASE_VIDEO + subs_count*BONUS_PER_CHANNEL):
                 await message.answer("❌ Лимит видео исчерпан!", reply_markup=main_menu(message.from_user.id, username)); return
             
-            msg = await message.answer("⏳ <i>Рендерю видео... (займет до 2 минут)</i>", parse_mode="HTML")
+            msg = await message.answer("⏳ <i>Рендерю видео... (займет до 2-3 минут)</i>", parse_mode="HTML")
             try:
                 async with ChatActionSender.upload_video(bot=bot, chat_id=message.chat.id):
                     file_bytes = await asyncio.to_thread(gen_video, message.text)
@@ -379,7 +413,7 @@ async def handle_text(message: Message):
             if not (is_admin_acc or is_prem or user["ai_used"] < BASE_AI + subs_count*BONUS_PER_CHANNEL):
                 await message.answer("❌ Лимит ИИ исчерпан!", reply_markup=main_menu(message.from_user.id, username)); return
             
-            msg = await message.answer("🧠 <i>Нейросеть думает...</i>", parse_mode="HTML")
+            msg = await message.answer("🧠 <i>Умный ИИ думает...</i>", parse_mode="HTML")
             answer = await ask_ai(message.text)
             await msg.edit_text(answer, parse_mode="Markdown")
             if not (is_admin_acc or is_prem): user["ai_used"] += 1
@@ -404,7 +438,7 @@ async def successful_payment(message: Message):
     await message.answer("✅ <b>Оплата прошла успешно!</b>\nТеперь у тебя Безлимит на все генерации.", reply_markup=main_menu(message.from_user.id, message.from_user.username or ""), parse_mode="HTML")
 
 async def main():
-    print("Vyx1on Bot 2.0 запущен.")
+    print("Vyx1on Bot 2.1 запущен.")
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
