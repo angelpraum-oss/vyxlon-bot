@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-VPN-бот v4 (aiogram 3) — с функцией самопинга для 24/7 на Render.
+VPN-бот v5 (aiogram 3) — Максимальная комплектация.
+Вшиты: Токен, 3 админа, карта Сбера. Раздельные ссылки для триала и основной подписки. Самопинг 24/7.
 """
 from __future__ import annotations
 
@@ -64,7 +65,7 @@ try:
 except ImportError:
     ZoneInfo = None
 
-VERSION = "4.1"
+VERSION = "5.0"
 
 # ============================================================
 #                         НАСТРОЙКИ (ВШИТЫ)
@@ -79,14 +80,21 @@ def env_int(name: str, default: int) -> int:
     except ValueError:
         return default
 
-# Вшитые данные (твои ID и токен)
+# ⚠️ ВНИМАНИЕ: Токен засвечен! Если бот не запустится, отзови его в @BotFather
 BOT_TOKEN = "8920709597:AAFmUbX1YlzzsWA-VT1vlMhG3sHIGIMZO3k"
-ADMIN_LIST: list[int] = [8486465271, 8920709597]
+
+# Твои ID админов (все трое получат доступ)
+ADMIN_LIST: list[int] = [8486465271, 8920709597, 8472736648]
 ADMIN_IDS: set[int] = set(ADMIN_LIST)
+
+# Реквизиты для оплаты
 CARD_NUMBER = "2202208016409667"
 CARD_BANK = "Сбербанк"
 
+# Ссылки по умолчанию (если не заданы в админке)
 VPN_LINK_DEFAULT = env("VPN_LINK")
+TRIAL_LINK_DEFAULT = env("TRIAL_LINK")
+
 TRIAL_DAYS_DEFAULT = env_int("TRIAL_DAYS", 7)
 REF_BONUS_DEFAULT = env_int("REF_BONUS_DAYS", 5)
 
@@ -535,24 +543,28 @@ class Database:
 
 db = Database(default_db_path())
 
+# ============================================================
+#      НАСТРОЙКИ, КОТОРЫЕ МЕНЯЮТСЯ ИЗ АДМИНКИ
+# ============================================================
 EDITABLE: dict[str, dict[str, Any]] = {
     "btn_link": {"kind": "button", "title": "Кнопка «Моя ссылка VPN»", "default": "🔑 Моя ссылка VPN", "where": "Главное меню, Профиль, Инструкция", "hint": "", "limit": 40},
-    "btn_trial": {"kind": "button", "title": "Кнопка «Бесплатный пробный период»", "default": "🎁 Бесплатный пробный период · {days} дн.", "where": "Главное меню, Профиль", "hint": "Слово <code>{days}</code> само заменится на число дней пробного периода.", "limit": 40},
-    "btn_buy": {"kind": "button", "title": "Кнопка «Купить VPN»", "default": "💳 Купить VPN", "where": "Главное меню, Профиль (если подписки нет)", "hint": "", "limit": 40},
-    "btn_renew": {"kind": "button", "title": "Кнопка «Продлить подписку»", "default": "🔄 Продлить подписку", "where": "Главное меню, Профиль (если подписка есть)", "hint": "", "limit": 40},
+    "btn_trial": {"kind": "button", "title": "Кнопка «Бесплатный пробный период»", "default": "🎁 Пробный период · {days} дн.", "where": "Главное меню, Профиль", "hint": "Слово <code>{days}</code> заменится на число дней.", "limit": 40},
+    "btn_buy": {"kind": "button", "title": "Кнопка «Купить VPN»", "default": "💳 Купить VPN", "where": "Главное меню, Профиль", "hint": "", "limit": 40},
+    "btn_renew": {"kind": "button", "title": "Кнопка «Продлить подписку»", "default": "🔄 Продлить подписку", "where": "Главное меню, Профиль", "hint": "", "limit": 40},
     "btn_profile": {"kind": "button", "title": "Кнопка «Профиль»", "default": "👤 Профиль", "where": "Главное меню", "hint": "", "limit": 40},
     "btn_friends": {"kind": "button", "title": "Кнопка «Друзья»", "default": "👥 Друзья", "where": "Главное меню", "hint": "", "limit": 40},
     "btn_promo": {"kind": "button", "title": "Кнопка «Промокод»", "default": "🎟 Промокод", "where": "Главное меню", "hint": "", "limit": 40},
     "btn_howto": {"kind": "button", "title": "Кнопка «Инструкция»", "default": "📖 Инструкция", "where": "Главное меню", "hint": "", "limit": 40},
     "btn_support": {"kind": "button", "title": "Кнопка «Поддержка»", "default": "🆘 Поддержка", "where": "Главное меню, Инструкция", "hint": "", "limit": 40},
-    "welcome": {"kind": "text", "title": "Приветствие на главном экране", "default": "👋 Привет, <b>{name}</b>!", "where": "Самая первая строка главного меню", "hint": "Можно использовать жирный текст, курсив, ссылки — как в обычном сообщении Telegram. Слово <code>{name}</code> заменится на имя пользователя.", "limit": 300},
-    "notice": {"kind": "text", "title": "Объявление на главном экране", "default": "", "where": "Под статусом подписки в главном меню (по умолчанию не показывается)", "hint": "Например: «Сегодня ночью технические работы» или «Скидка до воскресенья». Чтобы убрать объявление, нажми «Убрать».", "limit": 500},
+    "welcome": {"kind": "text", "title": "Приветствие на главном экране", "default": "👋 Привет, <b>{name}</b>!", "where": "Самая первая строка главного меню", "hint": "Можно использовать жирный текст, курсив, ссылки. Слово <code>{name}</code> заменится на имя.", "limit": 300},
+    "notice": {"kind": "text", "title": "Объявление на главном экране", "default": "", "where": "Под статусом подписки", "hint": "Например: «Сегодня ночью технические работы». Чтобы убрать — нажми «Убрать».", "limit": 500},
 }
 
 SETTING_FIELDS: dict[str, dict[str, Any]] = {
-    "vpn_link": {"title": "🔗 Ссылка VPN", "kind": "str", "help": "Отправь новую ссылку целиком — <code>vless://…</code> или ссылку-подписку.\nЕё получат все пользователи с активной подпиской."},
-    "trial_days": {"title": "🎁 Пробный период", "kind": "int", "lo": 1, "hi": 365, "help": "Отправь число дней, например <code>7</code>."},
-    "ref_bonus_days": {"title": "👥 Бонус за друга", "kind": "int", "lo": 0, "hi": 365, "help": "Отправь, сколько дней получает пригласивший, когда друг оплатит подписку, например <code>5</code>.\n<code>0</code> — выключить бонус."},
+    "vpn_link": {"title": "🔗 Основная ссылка VPN", "kind": "str", "help": "Отправь ссылку для тех, кто купил подписку (vless:// или ссылка-подписка)."},
+    "trial_link": {"title": "🎁 Ссылка для пробного периода", "kind": "str", "help": "Отправь ссылку, которую будут получать пользователи при активации бесплатного пробного периода. Если не задана, будет выдаваться основная."},
+    "trial_days": {"title": "🎁 Дней в пробном периоде", "kind": "int", "lo": 1, "hi": 365, "help": "Отправь число дней, например <code>7</code>."},
+    "ref_bonus_days": {"title": "👥 Бонус за друга (дней)", "kind": "int", "lo": 0, "hi": 365, "help": "Сколько дней получает пригласивший. <code>0</code> — выключить."},
 }
 
 def label(key: str) -> str:
@@ -561,6 +573,10 @@ def label(key: str) -> str:
 
 def vpn_link() -> str:
     return (db.get_setting("vpn_link") or VPN_LINK_DEFAULT).strip()
+
+def trial_link() -> str:
+    link = (db.get_setting("trial_link") or TRIAL_LINK_DEFAULT).strip()
+    return link if link else vpn_link()
 
 def _int_setting(key: str, default: int, lo: int, hi: int) -> int:
     raw = db.get_setting(key)
@@ -712,8 +728,8 @@ def sub_status(uid: int) -> str:
         return f"✅ до {fmt_date(row['sub_until'])} · {days_left(row['sub_until'])} дн."
     return "❌ не активна"
 
-def link_block() -> str:
-    link = html.escape(vpn_link(), quote=False)
+def link_block(custom_link: Optional[str] = None) -> str:
+    link = html.escape(custom_link or vpn_link(), quote=False)
     return f"🔗 <b>Твоя ссылка:</b>\n<code>{link}</code>\n\n<i>Нажми на ссылку — она скопируется. Затем вставь её в приложение (как — смотри в «📖 Инструкция»).</i>"
 
 def plan_discounts() -> dict[str, int]:
@@ -877,7 +893,7 @@ def kb_faq() -> InlineKeyboardMarkup:
 def admin_text() -> str:
     s = db.stats()
     today = db.revenue(start_of_today())
-    return screen("⚙️ Админ-панель", f"👤 Пользователей: <b>{s['users']}</b> (+{s['new_24h']} за сутки)\n💎 Активных подписок: <b>{s['active']}</b>\n💰 Сегодня: <b>{today[0]} ₽ / {today[1]} ⭐</b>\n🧾 Чеков на проверке: <b>{s['pending']}</b>\n\n<b>Разделы</b>\n👥 <b>Клиенты</b> — найти, выдать или отозвать VPN, экспорт\n✏️ <b>Тексты и кнопки</b> — переименовать кнопки, приветствие, объявление\n⚙️ <b>Настройки</b> — ссылка VPN, цены, пробный период, промокоды, каналы\n📢 <b>Рассылка</b> · 💾 <b>Бэкап</b>")
+    return screen("⚙️ Админ-панель", f"👤 Пользователей: <b>{s['users']}</b> (+{s['new_24h']} за сутки)\n💎 Активных подписок: <b>{s['active']}</b>\n💰 Сегодня: <b>{today[0]} ₽ / {today[1]} ⭐</b>\n🧾 Чеков на проверке: <b>{s['pending']}</b>\n\n<b>Разделы</b>\n👥 <b>Клиенты</b> — найти, выдать или отозвать VPN, экспорт\n✏️ <b>Тексты и кнопки</b> — переименовать кнопки, приветствие, объявление\n⚙️ <b>Настройки</b> — ссылки, цены, пробный период, промокоды, каналы\n📢 <b>Рассылка</b> · 💾 <b>Бэкап</b>")
 
 def kb_admin() -> InlineKeyboardMarkup:
     pending = db.stats()["pending"]
@@ -893,15 +909,28 @@ def kb_clients() -> InlineKeyboardMarkup:
 def settings_text() -> str:
     link = vpn_link()
     link_show = f"<code>{html.escape(clip(link, 45))}</code>" if link else "❌ не задана"
+    t_link = trial_link()
+    t_show = f"<code>{html.escape(clip(t_link, 45))}</code>" if t_link else "❌ не задана"
     plans = "\n".join(f"      ▫️ {p['title']}: {p['rub']} ₽ / {p['stars']} ⭐" for p in PLANS.values())
-    return screen("⚙️ Настройки", f"Здесь меняется всё, что влияет на работу бота. Изменения действуют сразу.\n\n🔗 Ссылка VPN: {link_show}\n🎁 Пробный период: <b>{trial_days()} дн.</b>\n👥 Бонус за друга: <b>{ref_bonus()} дн.</b>\n💰 Цены:\n{plans}\n\n🎟 Промокодов: <b>{len(db.list_promos(100))}</b> · 📣 Каналов: <b>{len(db.channels())}</b>")
+    return screen("⚙️ Настройки", f"Здесь меняется всё, что влияет на работу бота.\n\n🔗 Основная ссылка: {link_show}\n🎁 Пробная ссылка: {t_show}\n📅 Пробный период: <b>{trial_days()} дн.</b>\n👥 Бонус за друга: <b>{ref_bonus()} дн.</b>\n💰 Цены:\n{plans}\n\n🎟 Промокодов: <b>{len(db.list_promos(100))}</b> · 📣 Каналов: <b>{len(db.channels())}</b>")
 
 def kb_settings() -> InlineKeyboardMarkup:
-    return kb(btn("🔗 Изменить ссылку VPN", "st:vpn_link"), btn(f"🎁 Пробный период: {trial_days()} дн.", "st:trial_days"), btn(f"👥 Бонус за друга: {ref_bonus()} дн.", "st:ref_bonus_days"), btn("💰 Тарифы и цены", "adm_prices"), [btn("🎟 Промокоды", "adm_promos"), btn("📣 Каналы", "adm_ch")], nav("admin"))
+    return kb(
+        btn("🔗 Основная ссылка VPN", "st:vpn_link"), 
+        btn("🎁 Ссылка для триала", "st:trial_link"),
+        btn(f"📅 Пробный период: {trial_days()} дн.", "st:trial_days"), 
+        btn(f"👥 Бонус за друга: {ref_bonus()} дн.", "st:ref_bonus_days"), 
+        btn("💰 Тарифы и цены", "adm_prices"), 
+        [btn("🎟 Промокоды", "adm_promos"), btn("📣 Каналы", "adm_ch")], 
+        nav("admin")
+    )
 
 def setting_current(key: str) -> str:
     if key == "vpn_link":
         link = vpn_link()
+        return f"<code>{html.escape(clip(link, 300))}</code>" if link else "❌ не задана"
+    if key == "trial_link":
+        link = trial_link()
         return f"<code>{html.escape(clip(link, 300))}</code>" if link else "❌ не задана"
     if key == "trial_days":
         return f"<b>{trial_days()} дн.</b>"
@@ -1192,9 +1221,13 @@ async def cb_get_link(call: CallbackQuery, bot: Bot) -> None:
     uid = call.from_user.id
     if not (db.is_premium(uid) or is_admin(uid)):
         return await ack(call, "У тебя нет активной подписки.", True)
-    if not vpn_link():
+    
+    # Получаем основную ссылку
+    main_l = vpn_link()
+    if not main_l:
         return await ack(call, "Ссылка пока не настроена. Напиши в поддержку.", True)
-    sent = await safe_send(bot, uid, screen("🔑 Твой VPN", link_block()), KB_AFTER_ISSUE)
+    
+    sent = await safe_send(bot, uid, screen("🔑 Твой VPN", link_block(main_l)), KB_AFTER_ISSUE)
     await ack(call, "Ссылка отправлена!" if sent else "Не удалось отправить ссылку.", not sent)
 
 @user_router.callback_query(F.data.in_({"trial", "check_trial"}))
@@ -1213,7 +1246,13 @@ async def cb_trial(call: CallbackQuery, bot: Bot) -> None:
     if not db.claim_trial(uid):
         return await ack(call, "Пробный период уже использован.", True)
     until = db.extend(uid, days)
-    await show(call, screen("✅ Пробный период активирован", f"Доступ открыт до <b>{fmt_dt(until)}</b>\n\n{link_block()}"), KB_AFTER_ISSUE)
+    
+    # Получаем ссылку для триала
+    t_l = trial_link()
+    if not t_l:
+        return await ack(call, "Ссылка для триала не настроена. Напиши в поддержку.", True)
+    
+    await show(call, screen("✅ Пробный период активирован", f"Доступ открыт до <b>{fmt_dt(until)}</b>\n\n{link_block(t_l)}"), KB_AFTER_ISSUE)
     await ack(call, "Готово!")
 
 @user_router.callback_query(F.data == "buy_menu")
@@ -1266,7 +1305,10 @@ async def on_success_payment(message: Message, bot: Bot) -> None:
         return
     until = db.extend(uid, plan["days"])
     await reward_referral(bot, uid)
-    await safe_send(bot, uid, screen("✅ Оплата прошла успешно", f"Тариф: <b>{plan['title']}</b>\nVPN активен до <b>{fmt_dt(until)}</b>\n\n{link_block()}"), KB_AFTER_ISSUE)
+    
+    # Выдаем основную ссылку
+    main_l = vpn_link()
+    await safe_send(bot, uid, screen("✅ Оплата прошла успешно", f"Тариф: <b>{plan['title']}</b>\nVPN активен до <b>{fmt_dt(until)}</b>\n\n{link_block(main_l)}"), KB_AFTER_ISSUE)
     await notify_admins(bot, f"⭐ Оплата Stars: {pay.total_amount}⭐, тариф {plan['title']}, <code>{uid}</code> ({html.escape(message.from_user.full_name)})")
 
 @user_router.callback_query(F.data.startswith("card:"))
@@ -1428,7 +1470,10 @@ async def adm_approve(call: CallbackQuery, bot: Bot) -> None:
     until = db.extend(uid, plan["days"])
     await mark_done(call, f"✅ <b>ОДОБРЕНО</b> — {html.escape(call.from_user.full_name)}")
     await reward_referral(bot, uid)
-    sent = await safe_send(bot, uid, screen("✅ Оплата подтверждена", f"Тариф: <b>{plan['title']}</b>\nVPN активен до <b>{fmt_dt(until)}</b>\n\n{link_block()}"), KB_AFTER_ISSUE)
+    
+    # Выдаем основную ссылку
+    main_l = vpn_link()
+    sent = await safe_send(bot, uid, screen("✅ Оплата подтверждена", f"Тариф: <b>{plan['title']}</b>\nVPN активен до <b>{fmt_dt(until)}</b>\n\n{link_block(main_l)}"), KB_AFTER_ISSUE)
     await ack(call, "VPN выдан!" if sent else "Одобрено, но клиенту написать не удалось.", not sent)
 
 @admin_router.callback_query(F.data.startswith("no:"))
@@ -2016,9 +2061,6 @@ async def start_web_server() -> None:
     await site.start()
     log.info(f"Web-сервер запущен на порту {PORT}")
 
-# ============================================================
-#                ФУНКЦИЯ САМОПИНГА (24/7)
-# ============================================================
 async def self_ping_loop() -> None:
     """Пингует сам себя каждые 8 минут, чтобы Render не засыпал."""
     url = PUBLIC_URL
@@ -2027,7 +2069,7 @@ async def self_ping_loop() -> None:
         return
 
     url = url.rstrip("/") + "/health"
-    await asyncio.sleep(60)  # Ждем минуту после запуска
+    await asyncio.sleep(60)
 
     while True:
         try:
@@ -2040,7 +2082,6 @@ async def self_ping_loop() -> None:
         except Exception as e:
             log.warning(f"⚠️ Ошибка самопинга: {e}")
         
-        # Ждем 8 минут до следующего пинга
         await asyncio.sleep(8 * 60)
 
 async def main() -> None:
@@ -2051,7 +2092,7 @@ async def main() -> None:
         log.warning("ADMIN_IDS не заданы! Никто не сможет управлять ботом.")
     
     spawn(start_web_server())
-    spawn(self_ping_loop()) # ЗАПУСКАЕМ САМОПИНГ
+    spawn(self_ping_loop())
     
     bot = Bot(token=BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     dp = Dispatcher(storage=MemoryStorage())
