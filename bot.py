@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-VPN-бот v3.1 (Своя картинка, 2 админа, защита 24/7)
+VPN-бот v3.2 (Динамические настройки, 2 админа, защита 24/7)
 """
 from __future__ import annotations
 
@@ -50,16 +50,13 @@ try:
 except ImportError:
     ZoneInfo = None
 
-VERSION = "3.1"
+VERSION = "3.2"
 
 # ============================================================
-#                         НАСТРОЙКИ (ВШИТО)
+#                         НАСТРОЙКИ
 # ============================================================
-
-
 def env(name: str, default: str = "") -> str:
     return (os.getenv(name) or default).strip()
-
 
 def env_int(name: str, default: int) -> int:
     try:
@@ -67,17 +64,18 @@ def env_int(name: str, default: int) -> int:
     except ValueError:
         return default
 
-
 # ТВОИ ДАННЫЕ
 BOT_TOKEN = env("BOT_TOKEN", "8920709597:AAFmUbX1YlzzsWA-VT1vlMhG3sHIGIMZO3k")
-ADMIN_LIST: list[int] = [8472736648, 8486465271] # Твой ID и @xoexot
+ADMIN_LIST: list[int] = [8472736648, 8486465271]
 ADMIN_IDS: set[int] = set(ADMIN_LIST)
 SUPPORT_USERNAME = env("SUPPORT_USERNAME", "Vyx1on").lstrip("@")
 CARD_NUMBER = env("CARD_NUMBER", "2202208016409667")
 CARD_BANK = env("CARD_BANK", "Сбербанк")
-VPN_LINK = env("VPN_LINK", "vless://d342d11e-d424-4583-b36e-524ab1f0afa4@vyxlon.varitlovislam02.workers.dev:443?encryption=none&security=tls&type=ws&host=vyxlon.varitlovislam02.workers.dev&path=%2F#Vyx1on")
 
-TRIAL_DAYS = env_int("TRIAL_DAYS", 7)
+# Значения по умолчанию (если в базе пусто)
+DEFAULT_VPN_LINK = "vless://d342d11e-d424-4583-b36e-524ab1f0afa4@vyxlon.varitlovislam02.workers.dev:443?encryption=none&security=tls&type=ws&host=vyxlon.varitlovislam02.workers.dev&path=%2F#Vyx1on"
+DEFAULT_TRIAL_DAYS = 7
+
 REF_BONUS_DAYS = env_int("REF_BONUS_DAYS", 5)
 PORT = env_int("PORT", 8080)
 PUBLIC_URL = (env("RENDER_EXTERNAL_URL") or env("PUBLIC_URL")).rstrip("/")
@@ -92,44 +90,11 @@ PLANS: dict[str, dict[str, Any]] = {
 }
 
 FAQ: list[tuple[str, str]] = [
-    (
-        "🔌 Не подключается",
-        "<b>1.</b> Проверь, что подписка активна («👤 Профиль»).\n"
-        "<b>2.</b> Заново скопируй ссылку <b>целиком</b>, вместе с <code>vless://</code>, "
-        "и импортируй её в приложение.\n"
-        "<b>3.</b> Обнови приложение до последней версии.\n"
-        "<b>4.</b> Смени сеть: Wi-Fi вместо мобильного интернета или наоборот.\n"
-        "<b>5.</b> Перезапусти приложение и телефон.\n\n"
-        "Не помогло — нажми «✉️ Написать оператору».",
-    ),
-    (
-        "📲 Какое приложение выбрать",
-        "• iPhone / iPad: <b>Happ</b> или <b>Streisand</b>\n"
-        "• Android: <b>Happ</b> или <b>v2rayNG</b>\n"
-        "• Windows / macOS: <b>Happ</b>\n\n"
-        "Импорт: «+» → «Импорт из буфера обмена».",
-    ),
-    (
-        "💳 Как оплатить",
-        "⭐ <b>Звёздами</b> — мгновенно: выбери тариф → «Оплатить Звёздами». Доступ придёт сразу.\n\n"
-        "💳 <b>Картой</b> — переведи сумму, отправь скриншот чека в бот. "
-        "Проверка обычно занимает 5–15 минут.",
-    ),
-    (
-        "🔄 Как продлить",
-        "Нажми «🔄 Продлить подписку» и выбери тариф. "
-        "Новый срок <b>добавляется к оставшемуся</b> — ничего не сгорает.",
-    ),
-    (
-        "🎁 Пробный период",
-        f"Пробный период — <b>{TRIAL_DAYS} дн.</b>, один раз на аккаунт. "
-        "Если в боте подключены каналы-партнёры, для получения нужно на них подписаться.",
-    ),
-    (
-        "👥 Приглашение друзей",
-        f"Отправь друзьям свою ссылку из раздела «👥 Друзья». Когда друг оплатит первую "
-        f"подписку, ты получишь <b>+{REF_BONUS_DAYS} дн.</b> автоматически.",
-    ),
+    ("🔌 Не подключается", "<b>1.</b> Проверь, что подписка активна («👤 Профиль»).\n<b>2.</b> Заново скопируй ссылку <b>целиком</b>, вместе с <code>vless://</code>, и импортируй её в приложение.\n<b>3.</b> Обнови приложение до последней версии.\n<b>4.</b> Смени сеть: Wi-Fi вместо мобильного интернета или наоборот.\n<b>5.</b> Перезапусти приложение и телефон.\n\nНе помогло — нажми «✉️ Написать оператору»."),
+    ("📲 Какое приложение выбрать", "• iPhone / iPad: <b>Happ</b> или <b>Streisand</b>\n• Android: <b>Happ</b> или <b>v2rayNG</b>\n• Windows / macOS: <b>Happ</b>\n\nИмпорт: «+» → «Импорт из буфера обмена»."),
+    ("💳 Как оплатить", "⭐ <b>Звёздами</b> — мгновенно: выбери тариф → «Оплатить Звёздами». Доступ придёт сразу.\n\n💳 <b>Картой</b> — переведи сумму, отправь скриншот чека в бот. Проверка обычно занимает 5–15 минут."),
+    ("🔄 Как продлить", "Нажми «🔄 Продлить подписку» и выбери тариф. Новый срок <b>добавляется к оставшемуся</b> — ничего не сгорает."),
+    ("👥 Приглашение друзей", f"Отправь друзьям свою ссылку из раздела «👥 Друзья». Когда друг оплатит первую подписку, ты получишь <b>+{REF_BONUS_DAYS} дн.</b> автоматически."),
 ]
 
 try:
@@ -140,15 +105,11 @@ except Exception:
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)-7s | %(message)s")
 log = logging.getLogger("vpn_bot")
 
-
 def default_db_path() -> str:
     explicit = env("DB_PATH") or env("DB_FILE")
-    if explicit:
-        return explicit
-    if os.path.isdir("/data") and os.access("/data", os.W_OK):
-        return "/data/vpn_bot.sqlite3"
+    if explicit: return explicit
+    if os.path.isdir("/data") and os.access("/data", os.W_OK): return "/data/vpn_bot.sqlite3"
     return "vpn_bot.sqlite3"
-
 
 def start_of_today() -> float:
     return datetime.now(TZ).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
@@ -158,9 +119,9 @@ def start_of_today() -> float:
 # ============================================================
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
-    id                 INTEGER PRIMARY KEY, name TEXT NOT NULL DEFAULT '', username TEXT NOT NULL DEFAULT '',
-    sub_until          REAL NOT NULL DEFAULT 0, trial_used INTEGER NOT NULL DEFAULT 0, blocked INTEGER NOT NULL DEFAULT 0,
-    banned             INTEGER NOT NULL DEFAULT 0, created_at REAL NOT NULL DEFAULT 0, remind_soon_for REAL NOT NULL DEFAULT 0,
+    id INTEGER PRIMARY KEY, name TEXT NOT NULL DEFAULT '', username TEXT NOT NULL DEFAULT '',
+    sub_until REAL NOT NULL DEFAULT 0, trial_used INTEGER NOT NULL DEFAULT 0, blocked INTEGER NOT NULL DEFAULT 0,
+    banned INTEGER NOT NULL DEFAULT 0, created_at REAL NOT NULL DEFAULT 0, remind_soon_for REAL NOT NULL DEFAULT 0,
     remind_expired_for REAL NOT NULL DEFAULT 0, referred_by INTEGER
 );
 CREATE TABLE IF NOT EXISTS channels (chat TEXT PRIMARY KEY);
@@ -176,6 +137,7 @@ CREATE TABLE IF NOT EXISTS promos (
 );
 CREATE TABLE IF NOT EXISTS promo_uses (code TEXT NOT NULL, uid INTEGER NOT NULL, ts REAL NOT NULL, PRIMARY KEY (code, uid));
 CREATE TABLE IF NOT EXISTS ref_rewards (invitee INTEGER PRIMARY KEY, inviter INTEGER NOT NULL, days INTEGER NOT NULL, ts REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 
 USER_COLUMNS = {
@@ -183,7 +145,6 @@ USER_COLUMNS = {
     "created_at": "REAL NOT NULL DEFAULT 0", "remind_soon_for": "REAL NOT NULL DEFAULT 0", "remind_expired_for": "REAL NOT NULL DEFAULT 0",
 }
 PAID_SQL = "((method='card' AND status='approved') OR (method='stars' AND status='paid'))"
-
 
 class Database:
     def __init__(self, path: str) -> None:
@@ -200,8 +161,7 @@ class Database:
     def _migrate(self) -> None:
         have = {r["name"] for r in self.conn.execute("PRAGMA table_info(users)")}
         for col, ddl in USER_COLUMNS.items():
-            if col not in have:
-                self.conn.execute(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
+            if col not in have: self.conn.execute(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
 
     def _important(self) -> None:
         if self.on_important:
@@ -209,6 +169,15 @@ class Database:
 
     def changes(self) -> int: return self.conn.total_changes
     def ping(self) -> bool: return self.conn.execute("SELECT 1").fetchone()[0] == 1
+
+    # --- Settings ---
+    def get_setting(self, key: str, default: str) -> str:
+        row = self.conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        return row["value"] if row else default
+
+    def set_setting(self, key: str, value: str) -> None:
+        self.conn.execute("INSERT OR REPLACE INTO settings(key, value) VALUES(?, ?)", (key, value))
+        self._important()
 
     def upsert_user(self, uid: int, name: str, username: Optional[str]) -> bool:
         username = username or ""
@@ -484,14 +453,14 @@ def sub_status(uid: int) -> str:
     return "❌ не активна"
 
 def link_block() -> str:
-    return "🔗 <b>Твоя ссылка:</b>\n" f"<code>{html.escape(VPN_LINK, quote=False)}</code>\n\n" "<i>Нажми на ссылку, чтобы скопировать, и вставь её в приложение.</i>"
+    link = db.get_setting("vpn_link", DEFAULT_VPN_LINK)
+    if not link: return "🔗 <b>Ссылка пока не настроена.</b> Напиши в поддержку."
+    return "🔗 <b>Твоя ссылка:</b>\n" f"<code>{html.escape(link, quote=False)}</code>\n\n" "<i>Нажми на ссылку, чтобы скопировать, и вставь её в приложение.</i>"
 
 def plan_discounts() -> dict[str, int]:
     per_day = {k: p["rub"] / p["days"] for k, p in PLANS.items()}
     worst = max(per_day.values())
     return {k: round((1 - v / worst) * 100) for k, v in per_day.items()}
-
-def kb_support_link() -> InlineKeyboardButton: return btn("💬 Написать в Telegram", url=f"https://t.me/{SUPPORT_USERNAME}")
 
 KB_AFTER_ISSUE = kb(btn("📖 Как подключиться", "howto"), nav())
 KB_GET_LINK = kb(btn("🔑 Получить ссылку", "get_link"), btn("📖 Как подключиться", "howto"), nav())
@@ -506,9 +475,10 @@ def main_text(uid: int, name: str) -> str:
 def kb_main(uid: int) -> InlineKeyboardMarkup:
     user = db.user(uid)
     premium = db.is_premium(uid)
+    trial_days = int(db.get_setting("trial_days", str(DEFAULT_TRIAL_DAYS)))
     rows: list[Any] = []
     if premium or is_admin(uid): rows.append(btn("🔑 Моя ссылка VPN", "get_link"))
-    if user and not user["trial_used"]: rows.append(btn(f"🎁 Бесплатный пробный период · {TRIAL_DAYS} дн.", "trial"))
+    if user and not user["trial_used"]: rows.append(btn(f"🎁 Бесплатный пробный период · {trial_days} дн.", "trial"))
     rows.append(btn("🔄 Продлить подписку" if premium else "💳 Купить VPN", "buy_menu"))
     rows.append([btn("👤 Профиль", "profile"), btn("👥 Друзья", "friends")])
     rows.append([btn("🎟 Промокод", "promo"), btn("📖 Инструкция", "howto")])
@@ -573,8 +543,12 @@ def kb_friends(uid: int) -> InlineKeyboardMarkup:
     rows.append(nav())
     return kb(*rows)
 
-def support_text() -> str: return screen("🆘 Поддержка", "Выбери, как удобнее получить помощь:\n\n❓ <b>Частые вопросы</b> — ответ на большинство проблем за минуту\n✉️ <b>Оператор в боте</b> — напиши, ответим прямо здесь\n💬 <b>Telegram</b> — написать напрямую")
-def kb_support() -> InlineKeyboardMarkup: return kb(btn("❓ Частые вопросы", "faq"), btn("✉️ Написать оператору в боте", "sup_write"), kb_support_link(), nav())
+def support_text() -> str: return screen("🆘 Поддержка", "Выбери, как удобнее получить помощь:\n\n❓ <b>Частые вопросы</b> — ответ на большинство проблем за минуту\n✉️ <b>Оператор в боте</b> — напиши, ответим прямо здесь")
+
+def kb_support() -> InlineKeyboardMarkup: 
+    # Убрали кнопку Telegram, оставили только FAQ и оператора в боте
+    return kb(btn("❓ Частые вопросы", "faq"), btn("✉️ Написать оператору в боте", "sup_write"), nav())
+
 def kb_faq() -> InlineKeyboardMarkup:
     rows: list[Any] = [btn(q, f"faq:{i}") for i, (q, _) in enumerate(FAQ)]
     rows.append(nav("support"))
@@ -586,7 +560,30 @@ def admin_text() -> str:
 
 def kb_admin() -> InlineKeyboardMarkup:
     pending = db.stats()["pending"]
-    return kb(btn(f"🧾 Чеки на проверке ({pending})", "adm_pending"), btn("🔍 Найти пользователя", "adm_lookup"), btn("🎁 Выдать / отозвать VPN", "adm_grant"), [btn("📊 Статистика", "adm_stats"), btn("📥 Экспорт", "adm_export")], [btn("🎟 Промокоды", "adm_promos"), btn("📣 Каналы", "adm_ch")], btn("📢 Рассылка", "adm_bc"), btn("💾 Бэкап и восстановление", "adm_backup"), nav())
+    return kb(
+        btn(f"🧾 Чеки на проверке ({pending})", "adm_pending"), 
+        btn("🔍 Найти пользователя", "adm_lookup"), 
+        btn("🎁 Выдать / отозвать VPN", "adm_grant"), 
+        [btn("📊 Статистика", "adm_stats"), btn("📥 Экспорт", "adm_export")], 
+        [btn("🎟 Промокоды", "adm_promos"), btn("📣 Каналы", "adm_ch")], 
+        [btn("⚙️ Настройки", "adm_settings"), btn("📢 Рассылка", "adm_bc")], 
+        btn("💾 Бэкап и восстановление", "adm_backup"), 
+        nav()
+    )
+
+def admin_settings_text() -> str:
+    vpn_link = db.get_setting("vpn_link", DEFAULT_VPN_LINK)
+    trial_days = db.get_setting("trial_days", str(DEFAULT_TRIAL_DAYS))
+    return screen("⚙️ Настройки бота", 
+                  f"🔗 <b>Текущая ссылка VPN:</b>\n<code>{html.escape(vpn_link)}</code>\n\n"
+                  f"🎁 <b>Пробный период:</b> <b>{trial_days}</b> дн.")
+
+def kb_admin_settings() -> InlineKeyboardMarkup:
+    return kb(
+        btn("🔗 Изменить ссылку VPN", "set_vpn_link"),
+        btn("🎁 Изменить пробный период", "set_trial_days"),
+        nav("admin")
+    )
 
 def channels_text() -> str:
     chs = db.channels()
@@ -662,6 +659,7 @@ class SupportState(StatesGroup): waiting_message = State()
 class Admin(StatesGroup):
     waiting_channel = State(); waiting_grant = State(); waiting_broadcast = State()
     waiting_lookup = State(); waiting_promo = State(); waiting_reply = State(); waiting_restore = State()
+    waiting_vpn_link = State(); waiting_trial_days = State()
 
 user_router = Router(name="user")
 admin_router = Router(name="admin")
@@ -762,7 +760,6 @@ async def cb_profile(call: CallbackQuery) -> None:
 async def cb_get_link(call: CallbackQuery, bot: Bot) -> None:
     uid = call.from_user.id
     if not (db.is_premium(uid) or is_admin(uid)): return await ack(call, "У тебя нет активной подписки.", True)
-    if not VPN_LINK: return await ack(call, "Ссылка пока не настроена. Напиши в поддержку.", True)
     sent = await safe_send(bot, uid, screen("🔑 Твой VPN", link_block()), KB_AFTER_ISSUE)
     await ack(call, "Ссылка отправлена!" if sent else "Не удалось отправить ссылку.", not sent)
 
@@ -774,20 +771,20 @@ async def cb_trial(call: CallbackQuery, bot: Bot) -> None:
     missing = await missing_subscriptions(bot, uid)
     if missing:
         if call.data == "check_trial": return await ack(call, "Ты подписался не на все каналы!", True)
-        await show(call, screen("🎁 Пробный период", f"Чтобы получить <b>{TRIAL_DAYS} дней бесплатно</b>, подпишись на каналы ниже, затем нажми «Я подписался»."), kb_subscribe(missing))
+        trial_days = int(db.get_setting("trial_days", str(DEFAULT_TRIAL_DAYS)))
+        await show(call, screen("🎁 Пробный период", f"Чтобы получить <b>{trial_days} дней бесплатно</b>, подпишись на каналы ниже, затем нажми «Я подписался»."), kb_subscribe(missing))
         return await ack(call)
     if not db.claim_trial(uid): return await ack(call, "Пробный период уже использован.", True)
-    until = db.extend(uid, TRIAL_DAYS)
+    trial_days = int(db.get_setting("trial_days", str(DEFAULT_TRIAL_DAYS)))
+    until = db.extend(uid, trial_days)
     await show(call, screen("✅ Пробный период активирован", f"Доступ открыт до <b>{fmt_dt(until)}</b>\n\n{link_block()}"), KB_AFTER_ISSUE)
     await ack(call, "Готово!")
 
 @user_router.callback_query(F.data == "buy_menu")
 async def cb_buy_menu(call: CallbackQuery) -> None:
-    # Удаляем старое сообщение (меню)
     with suppress(TelegramAPIError):
         await call.message.delete()
     
-    # Пытаемся отправить красивую картинку с тарифами
     try:
         await call.bot.send_photo(
             chat_id=call.from_user.id,
@@ -797,12 +794,7 @@ async def cb_buy_menu(call: CallbackQuery) -> None:
         )
     except Exception as e:
         log.error(f"Ошибка отправки фото (нет logo.jpg?): {e}")
-        # Если картинки нет, бот не упадет, а пришлет просто текст
-        await call.bot.send_message(
-            call.from_user.id, 
-            plans_text(), 
-            reply_markup=kb_plans()
-        )
+        await call.bot.send_message(call.from_user.id, plans_text(), reply_markup=kb_plans())
         
     await ack(call)
 
@@ -1024,6 +1016,42 @@ async def adm_panel(call: CallbackQuery, state: FSMContext) -> None:
     await state.clear()
     await show(call, admin_text(), kb_admin())
     await ack(call)
+
+@admin_router.callback_query(F.data == "adm_settings")
+async def adm_settings(call: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    await show(call, admin_settings_text(), kb_admin_settings())
+    await ack(call)
+
+@admin_router.callback_query(F.data == "set_vpn_link")
+async def adm_set_vpn_link(call: CallbackQuery, state: FSMContext) -> None:
+    await state.set_state(Admin.waiting_vpn_link)
+    await show(call, screen("🔗 Смена ссылки VPN", "Отправь новую ссылку (начиная с vless:// или http://):"), kb_cancel("adm_settings"))
+    await ack(call)
+
+@admin_router.message(Admin.waiting_vpn_link, plain_text)
+async def adm_save_vpn_link(message: Message, state: FSMContext) -> None:
+    new_link = message.text.strip()
+    if not (new_link.startswith("vless://") or new_link.startswith("http")):
+        return await message.answer("Это не похоже на ссылку. Попробуй снова.")
+    db.set_setting("vpn_link", new_link)
+    await state.clear()
+    await message.answer("✅ Ссылка VPN успешно обновлена!", reply_markup=kb_admin_settings())
+
+@admin_router.callback_query(F.data == "set_trial_days")
+async def adm_set_trial_days(call: CallbackQuery, state: FSMContext) -> None:
+    await state.set_state(Admin.waiting_trial_days)
+    await show(call, screen("🎁 Смена пробного периода", "Отправь число дней (например, 7 или 3):"), kb_cancel("adm_settings"))
+    await ack(call)
+
+@admin_router.message(Admin.waiting_trial_days, plain_text)
+async def adm_save_trial_days(message: Message, state: FSMContext) -> None:
+    days = message.text.strip()
+    if not days.isdigit() or int(days) < 1:
+        return await message.answer("Нужно целое число больше 0.")
+    db.set_setting("trial_days", days)
+    await state.clear()
+    await message.answer(f"✅ Пробный период теперь {days} дней!", reply_markup=kb_admin_settings())
 
 @admin_router.callback_query(F.data == "adm_stats")
 async def adm_stats(call: CallbackQuery) -> None:
@@ -1452,7 +1480,6 @@ async def startup(bot: Bot) -> None:
 async def main() -> None:
     if not BOT_TOKEN: raise SystemExit("Не задан BOT_TOKEN.")
     if not ADMIN_IDS: log.warning("ADMIN_IDS не задан.")
-    if not VPN_LINK: log.warning("VPN_LINK не задан.")
 
     RT.backup_event = asyncio.Event()
     db.on_important = RT.backup_event.set
