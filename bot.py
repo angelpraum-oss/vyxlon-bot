@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-VPN-бот v5 (aiogram 3) — Максимальная комплектация.
+VPN-бот v5.1 (aiogram 3) — Максимальная комплектация.
 Вшиты: Токен, 3 админа, карта Сбера. Раздельные ссылки для триала и основной подписки. Самопинг 24/7.
+Доработано: Обязательная подписка на каналы для триала и удобное управление каналами.
 """
 from __future__ import annotations
 
@@ -65,7 +66,7 @@ try:
 except ImportError:
     ZoneInfo = None
 
-VERSION = "5.0"
+VERSION = "5.1"
 
 # ============================================================
 #                         НАСТРОЙКИ (ВШИТЫ)
@@ -687,6 +688,7 @@ async def notify_admins(bot: Bot, text: str, markup: Optional[InlineKeyboardMark
         await safe_send(bot, admin_id, text, markup)
 
 async def missing_subscriptions(bot: Bot, uid: int) -> list[str]:
+    """Проверяет, на какие каналы пользователь не подписан."""
     missing: list[str] = []
     for ch in db.channels():
         try:
@@ -921,7 +923,7 @@ def kb_settings() -> InlineKeyboardMarkup:
         btn(f"📅 Пробный период: {trial_days()} дн.", "st:trial_days"), 
         btn(f"👥 Бонус за друга: {ref_bonus()} дн.", "st:ref_bonus_days"), 
         btn("💰 Тарифы и цены", "adm_prices"), 
-        [btn("🎟 Промокоды", "adm_promos"), btn("📣 Каналы", "adm_ch")], 
+        [btn("🎟 Промокоды", "adm_promos"), btn("📣 Каналы (ОП)", "adm_ch")], # Добавил приписку (ОП) для понимания
         nav("admin")
     )
 
@@ -989,8 +991,11 @@ def price_item_text(key: str) -> str:
 
 def channels_text() -> str:
     chs = db.channels()
-    body = "\n".join(f"▫️ {ch}" for ch in chs) if chs else "Список пуст — пробный период выдаётся без подписки."
-    return screen("📣 Каналы-партнёры", "Пользователь получит пробный период только после подписки на эти каналы.\n\n" + body)
+    if chs:
+        body = "Пользователь получит пробный период ТОЛЬКО после подписки на эти каналы:\n\n" + "\n".join(f"▫️ {ch}" for ch in chs)
+    else:
+        body = "Список пуст.\n\n⚠️ Сейчас пробный период выдается <b>всем желающим</b> без подписки.\nЕсли хочешь требовать подписку — добавь каналы сюда."
+    return screen("📣 Каналы (Обязательная подписка)", body)
 
 def kb_admin_channels() -> InlineKeyboardMarkup:
     rows: list[Any] = [btn(f"❌ Удалить {ch}", f"delch:{ch}") for ch in db.channels()]
@@ -1222,7 +1227,6 @@ async def cb_get_link(call: CallbackQuery, bot: Bot) -> None:
     if not (db.is_premium(uid) or is_admin(uid)):
         return await ack(call, "У тебя нет активной подписки.", True)
     
-    # Получаем основную ссылку
     main_l = vpn_link()
     if not main_l:
         return await ack(call, "Ссылка пока не настроена. Напиши в поддержку.", True)
@@ -1236,18 +1240,25 @@ async def cb_trial(call: CallbackQuery, bot: Bot) -> None:
     row = db.user(uid)
     if row and row["trial_used"]:
         return await ack(call, "Ты уже использовал пробный период.", True)
+    
     days = trial_days()
     missing = await missing_subscriptions(bot, uid)
+    
+    # ЛОГИКА ОБЯЗАТЕЛЬНОЙ ПОДПИСКИ
     if missing:
         if call.data == "check_trial":
-            return await ack(call, "Ты подписался не на все каналы!", True)
+            # Если нажал проверить, но всё еще не подписан
+            await show(call, screen("🎁 Пробный период", f"Чтобы получить <b>{days} дн. бесплатно</b>:\n\n<b>1️⃣</b> Подпишись на каналы ниже\n<b>2️⃣</b> Нажми «✅ Я подписался — проверить»"), kb_subscribe(missing))
+            return await ack(call, "Ты подписался не на все каналы! Проверь еще раз.", True)
+        # Первое нажатие на триал
         await show(call, screen("🎁 Пробный период", f"Чтобы получить <b>{days} дн. бесплатно</b>:\n\n<b>1️⃣</b> Подпишись на каналы ниже\n<b>2️⃣</b> Нажми «✅ Я подписался — проверить»"), kb_subscribe(missing))
         return await ack(call)
+        
+    # Если каналов нет или на все подписан
     if not db.claim_trial(uid):
         return await ack(call, "Пробный период уже использован.", True)
     until = db.extend(uid, days)
     
-    # Получаем ссылку для триала
     t_l = trial_link()
     if not t_l:
         return await ack(call, "Ссылка для триала не настроена. Напиши в поддержку.", True)
@@ -1306,7 +1317,6 @@ async def on_success_payment(message: Message, bot: Bot) -> None:
     until = db.extend(uid, plan["days"])
     await reward_referral(bot, uid)
     
-    # Выдаем основную ссылку
     main_l = vpn_link()
     await safe_send(bot, uid, screen("✅ Оплата прошла успешно", f"Тариф: <b>{plan['title']}</b>\nVPN активен до <b>{fmt_dt(until)}</b>\n\n{link_block(main_l)}"), KB_AFTER_ISSUE)
     await notify_admins(bot, f"⭐ Оплата Stars: {pay.total_amount}⭐, тариф {plan['title']}, <code>{uid}</code> ({html.escape(message.from_user.full_name)})")
@@ -1471,7 +1481,6 @@ async def adm_approve(call: CallbackQuery, bot: Bot) -> None:
     await mark_done(call, f"✅ <b>ОДОБРЕНО</b> — {html.escape(call.from_user.full_name)}")
     await reward_referral(bot, uid)
     
-    # Выдаем основную ссылку
     main_l = vpn_link()
     sent = await safe_send(bot, uid, screen("✅ Оплата подтверждена", f"Тариф: <b>{plan['title']}</b>\nVPN активен до <b>{fmt_dt(until)}</b>\n\n{link_block(main_l)}"), KB_AFTER_ISSUE)
     await ack(call, "VPN выдан!" if sent else "Одобрено, но клиенту написать не удалось.", not sent)
@@ -1673,6 +1682,7 @@ async def adm_export(call: CallbackQuery, bot: Bot) -> None:
         with suppress(TelegramAPIError):
             await bot.send_document(call.from_user.id, BufferedInputFile(make_csv(cols, rows), filename=f"{table}_{stamp}.csv"), caption=f"📥 {table}: {len(rows)} строк")
 
+# --- УПРАВЛЕНИЕ ОБЯЗАТЕЛЬНЫМИ КАНАЛАМИ ---
 @admin_router.callback_query(F.data == "adm_ch")
 async def adm_channels(call: CallbackQuery, state: FSMContext) -> None:
     await state.clear()
@@ -1682,7 +1692,7 @@ async def adm_channels(call: CallbackQuery, state: FSMContext) -> None:
 @admin_router.callback_query(F.data == "adm_ch_add")
 async def adm_ch_add(call: CallbackQuery, state: FSMContext) -> None:
     await state.set_state(Admin.waiting_channel)
-    await show(call, screen("➕ Добавить канал", "Отправь @username публичного канала.\n<i>Бот должен быть администратором канала.</i>"), kb_cancel("adm_ch"))
+    await show(call, screen("➕ Добавить канал", "Отправь @username публичного канала.\n<i>Бот должен быть администратором канала, иначе он не сможет проверять подписку!</i>"), kb_cancel("adm_ch"))
     await ack(call)
 
 @admin_router.message(Admin.waiting_channel, plain_text)
